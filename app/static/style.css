@@ -1,0 +1,87 @@
+
+body {
+    background-color: #f4f6fa;
+    font-family: Arial, sans-serif;
+    color: #263247;
+}
+
+.navbar {
+    background-color: #172554;
+}
+
+.navbar-brand {
+    font-size: 24px;
+    letter-spacing: 0.5px;
+}
+
+.welcome-section {
+    background: linear-gradient(120deg, #1e3a8a, #2563eb);
+    color: white;
+    padding: 30px;
+    border-radius: 12px;
+}
+
+.stat-card {
+    background: white;
+    padding: 22px;
+    border-radius: 10px;
+    border: 1px solid #e1e6ef;
+    height: 100%;
+}
+
+.stat-card h6 {
+    color: #64748b;
+}
+
+.stat-card h2 {
+    color: #1e40af;
+    margin-top: 12px;
+}
+
+.resource-card {
+    background: white;
+    border: 1px solid #e1e6ef;
+    border-radius: 10px;
+    padding: 20px;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.resource-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.08);
+}
+
+.resource-type {
+    background: #dbeafe;
+    color: #1d4ed8;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.resource-card p {
+    color: #64748b;
+    margin-bottom: 8px;
+}
+
+.booking-section {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    border: 1px solid #e1e6ef;
+}
+
+.filter-select {
+    max-width: 220px;
+}
+
+.table {
+    background: white;
+    vertical-align: middle;
+}
+
+footer {
+    background: #172554;
+    color: white;
+}
