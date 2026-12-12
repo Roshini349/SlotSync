@@ -1,30 +1,19 @@
 
 from sqlalchemy import (
-    Column,
-    Integer,
-    String,
-    Boolean,
-    Date,
-    Time,
-    ForeignKey,
-    Enum,
-    DateTime,
-    func
+    Column, Integer, String, Boolean, Date, Time,
+    ForeignKey, Enum, DateTime, func
 )
-
 from sqlalchemy.orm import relationship
 from enum import Enum as PyEnum
 
 from app.database import Base
 
 
-# User roles
 class UserRole(str, PyEnum):
     USER = "USER"
     ADMIN = "ADMIN"
 
 
-# Resource types
 class ResourceType(str, PyEnum):
     LAB = "LAB"
     CLASSROOM = "CLASSROOM"
@@ -32,7 +21,6 @@ class ResourceType(str, PyEnum):
     EQUIPMENT = "EQUIPMENT"
 
 
-# Booking statuses
 class BookingStatus(str, PyEnum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"
@@ -40,13 +28,12 @@ class BookingStatus(str, PyEnum):
     CANCELLED = "CANCELLED"
 
 
-# User table
 class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100), nullable=False)
-    email = Column(String(150), unique=True, nullable=False)
+    email = Column(String(150), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
 
     role = Column(
@@ -62,7 +49,6 @@ class User(Base):
     bookings = relationship("Booking", back_populates="user")
 
 
-# Resource table
 class Resource(Base):
     __tablename__ = "resources"
 
@@ -85,28 +71,16 @@ class Resource(Base):
     bookings = relationship("Booking", back_populates="resource")
 
 
-# Booking table
 class Booking(Base):
     __tablename__ = "bookings"
 
     id = Column(Integer, primary_key=True, index=True)
-
-    user_id = Column(
-        Integer,
-        ForeignKey("users.id"),
-        nullable=False
-    )
-
-    resource_id = Column(
-        Integer,
-        ForeignKey("resources.id"),
-        nullable=False
-    )
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    resource_id = Column(Integer, ForeignKey("resources.id"), nullable=False)
 
     booking_date = Column(Date, nullable=False)
     start_time = Column(Time, nullable=False)
     end_time = Column(Time, nullable=False)
-
     purpose = Column(String(255), nullable=False)
 
     status = Column(

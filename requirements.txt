@@ -4,3 +4,5 @@ sqlalchemy
 psycopg[binary]
 python-dotenv
 jinja2
+pwdlib[argon2]
+itsdangerous
