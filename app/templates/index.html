@@ -1,0 +1,445 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SlotSync | Resource Booking</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">SlotSync</a>
+        <span class="text-white">Shared Resource Booking</span>
+    </div>
+</nav>
+
+<div class="container py-4">
+
+    <section class="welcome-section mb-4">
+        <h2>Welcome to SlotSync</h2>
+        <p class="mb-0">Find and book college resources in one place.</p>
+    </section>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="stat-card">
+                <h6>Available Resources</h6>
+                <h2 id="resourceCount">0</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="stat-card">
+                <h6>My Bookings</h6>
+                <h2 id="bookingCount">0</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="stat-card">
+                <h6>Account</h6>
+                <h5>Demo Student</h5>
+            </div>
+        </div>
+    </div>
+
+    <section class="mb-5">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h3>College Resources</h3>
+
+            <select id="resourceFilter" class="form-select filter-select">
+                <option value="">All Resources</option>
+                <option value="LAB">Laboratories</option>
+                <option value="CLASSROOM">Classrooms</option>
+                <option value="HALL">Seminar Halls</option>
+                <option value="EQUIPMENT">Equipment</option>
+            </select>
+        </div>
+
+        <div class="row g-3" id="resourceList">
+            {% for resource in resources %}
+            <div class="col-md-4 resource-item"
+                 data-type="{{ resource.resource_type.value }}">
+
+                <div class="resource-card h-100">
+                    <span class="resource-type">
+                        {{ resource.resource_type.value }}
+                    </span>
+
+                    <h5 class="mt-3">{{ resource.name }}</h5>
+
+                    <p>Location: {{ resource.location }}</p>
+                    <p>Capacity: {{ resource.capacity }}</p>
+
+                    <button class="btn btn-primary w-100"
+                            onclick="selectResource({{ resource.id }}, '{{ resource.name }}')">
+                        Book Resource
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="booking-section mb-5" id="bookingSection">
+        <h3 class="mb-3">Make a Booking</h3>
+
+        <div id="selectedResource" class="mb-3 text-primary fw-semibold">
+            Select a resource above.
+        </div>
+
+        <form id="bookingForm">
+
+            <input type="hidden" id="resourceId">
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label">Booking Date</label>
+                    <input type="date" id="bookingDate"
+                           class="form-control" required>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Purpose</label>
+                    <input type="text" id="purpose"
+                           class="form-control"
+                           placeholder="Enter booking purpose"
+                           minlength="3" maxlength="255" required>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Start Time</label>
+                    <input type="time" id="startTime"
+                           class="form-control" required>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">End Time</label>
+                    <input type="time" id="endTime"
+                           class="form-control" required>
+                </div>
+
+            </div>
+
+            <button class="btn btn-success mt-3" type="submit">
+                Submit Booking
+            </button>
+
+            <button class="btn btn-outline-primary mt-3"
+                    type="button" onclick="getSuggestion()">
+                Find Next Available Slot
+            </button>
+
+        </form>
+
+        <div id="bookingMessage" class="mt-3"></div>
+    </section>
+
+    <section class="mb-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3>My Bookings</h3>
+            <button class="btn btn-outline-secondary btn-sm"
+                    onclick="loadBookings()">
+                Refresh
+            </button>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover">
+                <thead>
+                    <tr>
+                        <th>Resource ID</th>
+                        <th>Date</th>
+                        <th>Time</th>
+                        <th>Purpose</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody id="bookingTable">
+                    <tr>
+                        <td colspan="6" class="text-center">
+                            Loading bookings...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+
+<footer class="text-center py-3">
+    <p class="mb-0">SlotSync – Shared Resource Booking System</p>
+</footer>
+
+<script>
+    const USER_ID = 1;
+
+    let selectedResourceId = null;
+
+    function showMessage(message, type = "success") {
+        document.getElementById("bookingMessage").innerHTML =
+            `<div class="alert alert-${type}">${message}</div>`;
+    }
+
+    function escapeHTML(value) {
+        return String(value).replace(/[&<>"']/g, character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[character]);
+    }
+
+    function selectResource(id, name) {
+        selectedResourceId = id;
+
+        document.getElementById("resourceId").value = id;
+        document.getElementById("selectedResource").textContent =
+            "Selected Resource: " + name;
+
+        document.getElementById("bookingSection").scrollIntoView({
+            behavior: "smooth"
+        });
+    }
+
+    document.getElementById("resourceFilter").addEventListener(
+        "change", function () {
+            const selectedType = this.value;
+
+            document.querySelectorAll(".resource-item").forEach(item => {
+                item.style.display =
+                    !selectedType || item.dataset.type === selectedType
+                    ? ""
+                    : "none";
+            });
+        }
+    );
+
+    document.getElementById("bookingForm").addEventListener(
+        "submit", async function(event) {
+            event.preventDefault();
+
+            if (!selectedResourceId) {
+                showMessage("Please select a resource first.", "warning");
+                return;
+            }
+
+            const booking = {
+                user_id: USER_ID,
+                resource_id: selectedResourceId,
+                booking_date: document.getElementById("bookingDate").value,
+                start_time: document.getElementById("startTime").value,
+                end_time: document.getElementById("endTime").value,
+                purpose: document.getElementById("purpose").value
+            };
+
+            try {
+                const response = await fetch("/bookings", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(booking)
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    let message = result.detail;
+
+                    if (typeof message === "object") {
+                        message = message.message;
+
+                        const suggestion = result.detail.suggested_slot;
+
+                        if (suggestion) {
+                            message +=
+                                ` Suggested slot: ${suggestion.start_time} - ${suggestion.end_time}`;
+                        }
+                    }
+
+                    showMessage(escapeHTML(message || "Booking failed."), "danger");
+                    return;
+                }
+
+                showMessage(
+                    `Booking submitted successfully! Booking ID: ${result.booking_id}. Status: ${result.status}`,
+                    "success"
+                );
+
+                this.reset();
+                loadBookings();
+
+            } catch (error) {
+                showMessage("Unable to connect to the server.", "danger");
+            }
+        }
+    );
+
+    async function loadBookings() {
+        try {
+            const response = await fetch(`/users/${USER_ID}/bookings`);
+            const bookings = await response.json();
+
+            document.getElementById("bookingCount").textContent =
+                bookings.length;
+
+            const table = document.getElementById("bookingTable");
+
+            if (!bookings.length) {
+                table.innerHTML =
+                    `<tr><td colspan="6" class="text-center">No bookings found.</td></tr>`;
+                return;
+            }
+
+            table.innerHTML = bookings.map(booking => `
+                <tr>
+                    <td>${booking.resource_id}</td>
+                    <td>${escapeHTML(booking.booking_date)}</td>
+                    <td>${escapeHTML(booking.start_time)} - ${escapeHTML(booking.end_time)}</td>
+                    <td>${escapeHTML(booking.purpose)}</td>
+                    <td>
+                        <span class="badge ${
+                            booking.status === "APPROVED" ? "bg-success" :
+                            booking.status === "PENDING" ? "bg-warning text-dark" :
+                            "bg-secondary"
+                        }">${escapeHTML(booking.status)}</span>
+                    </td>
+                    <td>
+                        ${
+                            ["PENDING", "APPROVED"].includes(booking.status)
+                            ? `<button class="btn btn-sm btn-danger"
+                                onclick="cancelBooking(${booking.id})">Cancel</button>`
+                            : "-"
+                        }
+                    </td>
+                </tr>
+            `).join("");
+
+        } catch (error) {
+            document.getElementById("bookingTable").innerHTML =
+                `<tr><td colspan="6">Unable to load bookings.</td></tr>`;
+        }
+    }
+
+    async function cancelBooking(id) {
+        if (!confirm("Are you sure you want to cancel this booking?")) {
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                `/bookings/${id}/cancel?user_id=${USER_ID}`,
+                { method: "PATCH" }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                showMessage(escapeHTML(result.detail), "danger");
+                return;
+            }
+
+            showMessage("Booking cancelled successfully.", "success");
+            loadBookings();
+
+        } catch (error) {
+            showMessage("Unable to cancel booking.", "danger");
+        }
+    }
+
+    async function getSuggestion() {
+        const resourceId = document.getElementById("resourceId").value;
+        const bookingDate = document.getElementById("bookingDate").value;
+        const startTime = document.getElementById("startTime").value;
+        const endTime = document.getElementById("endTime").value;
+
+        if (!resourceId || !bookingDate || !startTime || !endTime) {
+            showMessage(
+                "Select a resource, date, start time and end time first.",
+                "warning"
+            );
+            return;
+        }
+
+        const start = new Date(`2000-01-01T${startTime}`);
+        const end = new Date(`2000-01-01T${endTime}`);
+        const duration = (end - start) / 60000;
+
+        if (duration <= 0) {
+            showMessage("End time must be after start time.", "warning");
+            return;
+        }
+
+        const params = new URLSearchParams({
+            booking_date: bookingDate,
+            requested_time: startTime,
+            duration_minutes: duration
+        });
+
+        try {
+            const response = await fetch(
+                `/resources/${resourceId}/next-slot?${params}`
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                showMessage(escapeHTML(result.detail), "danger");
+                return;
+            }
+
+            if (!result.suggested_slot) {
+                showMessage(result.message, "warning");
+                return;
+            }
+
+            const slot = result.suggested_slot;
+
+            document.getElementById("startTime").value = slot.start_time;
+            document.getElementById("endTime").value = slot.end_time;
+
+            showMessage(
+                `Next available slot: ${slot.start_time} - ${slot.end_time}`,
+                "success"
+            );
+
+        } catch (error) {
+            showMessage("Unable to find an available slot.", "danger");
+        }
+    }
+
+    async function loadResourceCount() {
+        try {
+            const response = await fetch("/resources");
+            const resources = await response.json();
+
+            document.getElementById("resourceCount").textContent =
+                resources.length;
+        } catch (error) {
+            document.getElementById("resourceCount").textContent = "-";
+        }
+    }
+
+    document.getElementById("bookingDate").min =
+        new Date().toLocaleDateString("en-CA");
+
+    loadResourceCount();
+    loadBookings();
+</script>
+
+</body>
+</html>
