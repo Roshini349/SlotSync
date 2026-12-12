@@ -6,3 +6,6 @@ python-dotenv
 jinja2
 pwdlib[argon2]
 itsdangerous
+pytest
+httpx
+pytest-cov

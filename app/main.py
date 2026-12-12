@@ -34,7 +34,6 @@ templates = Jinja2Templates(
 
 password_hasher = PasswordHash.recommended()
 
-# Development fallback only. Use a random secret in .env.
 SESSION_SECRET = os.getenv(
     "SESSION_SECRET",
     "local-development-secret-change-this"
@@ -68,7 +67,6 @@ class LoginRequest(BaseModel):
 
 
 class BookingCreate(BaseModel):
-    # Booking owner is obtained from the logged-in session.
     resource_id: int
     booking_date: date
     start_time: time
@@ -137,7 +135,6 @@ def seed_data():
 
     try:
 
-        # Create or repair the demo student account.
         demo_user = db.query(User).filter(
             User.email == DEMO_EMAIL
         ).first()
@@ -159,7 +156,6 @@ def seed_data():
                 DEMO_PASSWORD
             )
 
-        # Create administrator account if it does not exist.
         admin_user = db.query(User).filter(
             User.email == ADMIN_EMAIL
         ).first()
@@ -173,7 +169,6 @@ def seed_data():
                 role=UserRole.ADMIN
             ))
 
-        # Sample college resources.
         sample_resources = [
             ("Computer Lab 1", ResourceType.LAB, 40, "Block A"),
             ("Computer Lab 2", ResourceType.LAB, 35, "Block B"),
@@ -208,7 +203,6 @@ def seed_data():
 async def lifespan(app: FastAPI):
 
     Base.metadata.create_all(bind=engine)
-
     seed_data()
 
     yield
@@ -251,7 +245,6 @@ def home(
     ).order_by(Resource.id).all()
 
     current_user = None
-
     user_id = request.session.get("user_id")
 
     if user_id:
@@ -278,9 +271,7 @@ def home(
 @app.get("/health")
 def health_check():
 
-    return {
-        "status": "healthy"
-    }
+    return {"status": "healthy"}
 
 
 # ---------------- AUTHENTICATION ROUTES ----------------
@@ -372,9 +363,7 @@ def logout(request: Request):
 
     request.session.clear()
 
-    return {
-        "message": "Logged out successfully."
-    }
+    return {"message": "Logged out successfully."}
 
 
 @app.get("/auth/me")
@@ -398,7 +387,6 @@ def get_resources(
     )
 
     if resource_type:
-
         query = query.filter(
             Resource.resource_type == resource_type
         )
@@ -541,11 +529,22 @@ def create_booking(
             booking_data.start_time
         )
 
+        # Convert date and time objects into JSON-compatible strings.
+        suggested_json = None
+
+        if suggested:
+
+            suggested_json = {
+                "date": suggested["date"].isoformat(),
+                "start_time": suggested["start_time"].isoformat(),
+                "end_time": suggested["end_time"].isoformat()
+            }
+
         raise HTTPException(
             status_code=409,
             detail={
                 "message": "This slot overlaps an approved booking.",
-                "suggested_slot": suggested
+                "suggested_slot": suggested_json
             }
         )
 
@@ -585,9 +584,6 @@ def get_my_bookings(
         Booking.start_time
     ).all()
 
-
-# Compatibility route for the old frontend.
-# A user cannot access another user's bookings.
 
 @app.get("/users/{user_id}/bookings")
 def get_user_bookings_compat(
@@ -646,12 +642,9 @@ def cancel_booking(
         )
 
     booking.status = BookingStatus.CANCELLED
-
     db.commit()
 
-    return {
-        "message": "Booking cancelled successfully."
-    }
+    return {"message": "Booking cancelled successfully."}
 
 
 # ---------------- ADMIN BOOKING ROUTES ----------------
@@ -710,12 +703,9 @@ def approve_booking(
         )
 
     booking.status = BookingStatus.APPROVED
-
     db.commit()
 
-    return {
-        "message": "Booking approved successfully."
-    }
+    return {"message": "Booking approved successfully."}
 
 
 @app.patch("/admin/bookings/{booking_id}/reject")
@@ -744,12 +734,9 @@ def reject_booking(
         )
 
     booking.status = BookingStatus.REJECTED
-
     db.commit()
 
-    return {
-        "message": "Booking rejected successfully."
-    }
+    return {"message": "Booking rejected successfully."}
 
 
 # ---------------- RESOURCE AVAILABILITY ----------------
