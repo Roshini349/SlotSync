@@ -1,30 +1,42 @@
+
 pipeline {
     agent any
 
+    options {
+        timestamps()
+    }
+
     stages {
-        stage('Check Java') {
+        stage('Install Python Dependencies') {
             steps {
-                bat 'java -version'
+                bat '"C:/Users/Roshini/AppData/Local/Programs/Python/Python313/python.exe" --version'
+                bat '"C:/Users/Roshini/AppData/Local/Programs/Python/Python313/python.exe" -m pip install -r requirements.txt'
             }
         }
 
-        stage('Check Git') {
+        stage('Run Pytest') {
             steps {
-                bat 'git --version'
-            }
-        }
-
-        stage('Check Python') {
-            steps {
-                bat 'python --version'
+                bat 'if not exist reports mkdir reports'
+                bat '"C:/Users/Roshini/AppData/Local/Programs/Python/Python313/python.exe" -m pytest -v --cov=app --cov-report=term-missing --cov-report=xml:reports/coverage.xml --junitxml=reports/junit.xml'
             }
         }
 
         stage('Check Docker') {
             steps {
-                bat 'docker --version'
-                bat 'docker info'
+                bat '"C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" info'
             }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                bat '"C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" build -t slotsync:%BUILD_NUMBER% -t slotsync:latest .'
+            }
+        }
+    }
+
+    post {
+        always {
+            junit testResults: 'reports/junit.xml', allowEmptyResults: true
         }
     }
 }
