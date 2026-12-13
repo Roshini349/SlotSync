@@ -2,11 +2,6 @@
 pipeline {
     agent any
 
-    environment {
-        DOCKER_IMAGE = 'slotsync'
-        DOCKERHUB_USERNAME = 'roshinishekar'
-    }
-
     stages {
 
         stage('Checkout') {
@@ -35,7 +30,8 @@ pipeline {
                     )
                 ]) {
                     bat '''
-                        python -m pytest --cov=app --cov-report=term
+                        if not exist reports mkdir reports
+                        python -m pytest --cov=app --cov-report=term --junitxml=reports/junit.xml
                     '''
                 }
             }
@@ -43,10 +39,23 @@ pipeline {
 
         stage('SonarQube Analysis') {
             steps {
-                withSonarQubeEnv('SonarQube') {
-                    bat '''
-                        sonar-scanner
-                    '''
+                withCredentials([
+                    string(
+                        credentialsId: 'sonarqube-token',
+                        variable: 'SONAR_TOKEN'
+                    )
+                ]) {
+                    withSonarQubeEnv('SonarQube') {
+                        bat '''
+                            "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" run --rm ^
+                            -e SONAR_HOST_URL=http://host.docker.internal:9000 ^
+                            -e SONAR_TOKEN=%SONAR_TOKEN% ^
+                            -v "%WORKSPACE%:/usr/src" ^
+                            -w /usr/src ^
+                            sonarsource/sonar-scanner-cli:latest ^
+                            -Dsonar.projectKey=slotsync
+                        '''
+                    }
                 }
             }
         }
@@ -62,7 +71,6 @@ pipeline {
         stage('Docker Info') {
             steps {
                 bat '''
-                    "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" version
                     "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" info
                 '''
             }
@@ -71,8 +79,7 @@ pipeline {
         stage('Docker Build') {
             steps {
                 bat '''
-                    "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" build -t slotsync:%BUILD_NUMBER% .
-                    "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" tag slotsync:%BUILD_NUMBER% slotsync:latest
+                    "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" build -t slotsync:%BUILD_NUMBER% -t slotsync:latest .
                 '''
             }
         }
@@ -119,18 +126,39 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                bat '''
-                    "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" stop slotsync-container 2>NUL
-                    "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" rm slotsync-container 2>NUL
-                    "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" run -d --name slotsync-container -p 8001:8000 slotsync:%BUILD_NUMBER%
-                '''
+                withCredentials([
+                    string(credentialsId: 'slotsync-db-url', variable: 'DATABASE_URL'),
+                    string(credentialsId: 'slotsync-session-secret', variable: 'SESSION_SECRET'),
+                    string(credentialsId: 'slotsync-admin-email', variable: 'ADMIN_EMAIL'),
+                    string(credentialsId: 'slotsync-admin-password', variable: 'ADMIN_PASSWORD')
+                ]) {
+                    bat '''
+                        @echo off
+
+                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" stop slotsync-container 2>NUL
+                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" rm slotsync-container 2>NUL
+
+                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" run -d --name slotsync-container -p 8001:8000 ^
+                        -e DATABASE_URL="%DATABASE_URL%" ^
+                        -e SESSION_SECRET="%SESSION_SECRET%" ^
+                        -e ADMIN_EMAIL="%ADMIN_EMAIL%" ^
+                        -e ADMIN_PASSWORD="%ADMIN_PASSWORD%" ^
+                        slotsync:%BUILD_NUMBER%
+                    '''
+                }
             }
         }
 
         stage('Smoke Test') {
             steps {
                 bat '''
-                    powershell.exe -NoProfile -Command "Start-Sleep -Seconds 10; Invoke-WebRequest -Uri http://localhost:8001 -UseBasicParsing"
+                    @echo off
+
+                    powershell.exe -NoProfile -Command "$ok = $false; for ($i=0; $i -lt 12; $i++) { try { $r = Invoke-WebRequest -Uri 'http://localhost:8001/docs' -UseBasicParsing -TimeoutSec 5; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 5 } }; if (-not $ok) { exit 1 }"
+
+                    if errorlevel 1 exit /b 1
+
+                    echo SlotSync deployment smoke test passed.
                 '''
             }
         }
@@ -147,6 +175,7 @@ pipeline {
 
         always {
             echo 'Pipeline execution finished.'
+            junit allowEmptyResults: true, testResults: 'reports/junit.xml'
         }
     }
 }
