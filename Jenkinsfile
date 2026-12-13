@@ -138,7 +138,7 @@ pipeline {
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" stop slotsync-container 2>NUL
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" rm slotsync-container 2>NUL
 
-                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" run -d --name slotsync-container -p 8001:8000 ^
+                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" run -d --name slotsync-container --network slotsync_default -p 8001:8000 ^
                         -e DATABASE_URL="%DATABASE_URL%" ^
                         -e SESSION_SECRET="%SESSION_SECRET%" ^
                         -e ADMIN_EMAIL="%ADMIN_EMAIL%" ^
