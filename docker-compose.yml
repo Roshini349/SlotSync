@@ -4,6 +4,8 @@ services:
     image: postgres:16
     container_name: slotsync-db
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_USER: slotsync
       POSTGRES_PASSWORD: slotsync_dev_password
