@@ -1,0 +1,35 @@
+
+services:
+  db:
+    image: postgres:16
+    container_name: slotsync-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: slotsync
+      POSTGRES_PASSWORD: slotsync_dev_password
+      POSTGRES_DB: slotsync_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U slotsync -d slotsync_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    container_name: slotsync-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://slotsync:slotsync_dev_password@db:5432/slotsync_db
+      SESSION_SECRET: slotsync-docker-development-secret-change-before-deployment
+      ADMIN_EMAIL: admin@slotsync.local
+      ADMIN_PASSWORD: Admin@12345
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
