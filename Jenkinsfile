@@ -88,7 +88,7 @@ pipeline {
         stage('Smoke Test Deployment') {
             steps {
                 bat '''
-                    powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; for ($i=1; $i -le 12; $i++) { try { $response = Invoke-WebRequest -Uri 'http://localhost:8001/docs' -UseBasicParsing -TimeoutSec 5; if ($response.StatusCode -eq 200) { Write-Host 'Smoke test passed: HTTP 200'; exit 0 } } catch { Write-Host 'Attempt failed; retrying...' }; Start-Sleep -Seconds 5 }; Write-Error 'Smoke test failed'; exit 1"
+                    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; for ($i=1; $i -le 12; $i++) { try { $response = Invoke-WebRequest -Uri 'http://localhost:8001/docs' -UseBasicParsing -TimeoutSec 5; if ($response.StatusCode -eq 200) { Write-Host 'Smoke test passed: HTTP 200'; exit 0 } } catch { Write-Host 'Attempt failed; retrying...' }; Start-Sleep -Seconds 5 }; Write-Error 'Smoke test failed'; exit 1"
                     if errorlevel 1 exit /b 1
                 '''
             }
