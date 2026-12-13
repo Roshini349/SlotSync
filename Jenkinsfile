@@ -62,6 +62,46 @@ pipeline {
             }
         }
 
+        stage('Docker Hub Push') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKERHUB_USERNAME',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    bat '''
+                        @echo off
+
+                        echo Logging in to Docker Hub...
+
+                        echo %DOCKERHUB_TOKEN% | "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" login -u "%DOCKERHUB_USERNAME%" --password-stdin
+
+                        if errorlevel 1 exit /b 1
+
+                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" tag slotsync:%BUILD_NUMBER% %DOCKERHUB_USERNAME%/slotsync:%BUILD_NUMBER%
+
+                        if errorlevel 1 exit /b 1
+
+                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" tag slotsync:%BUILD_NUMBER% %DOCKERHUB_USERNAME%/slotsync:latest
+
+                        if errorlevel 1 exit /b 1
+
+                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" push %DOCKERHUB_USERNAME%/slotsync:%BUILD_NUMBER%
+
+                        if errorlevel 1 exit /b 1
+
+                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" push %DOCKERHUB_USERNAME%/slotsync:latest
+
+                        if errorlevel 1 exit /b 1
+
+                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" logout
+                    '''
+                }
+            }
+        }
+
         stage('Deploy Docker Container') {
             steps {
                 withCredentials([
