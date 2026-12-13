@@ -28,9 +28,16 @@ pipeline {
 
         stage('Automated Tests') {
             steps {
-                bat '''
-                    python -m pytest --cov=app --cov-report=term
-                '''
+                withCredentials([
+                    string(
+                        credentialsId: 'slotsync-db-url',
+                        variable: 'DATABASE_URL'
+                    )
+                ]) {
+                    bat '''
+                        python -m pytest --cov=app --cov-report=term
+                    '''
+                }
             }
         }
 
