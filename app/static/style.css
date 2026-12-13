@@ -85,3 +85,8 @@ footer {
     background: #172554;
     color: white;
 }
+
+/* Ensure hidden sections and buttons stay hidden */
+[hidden] {
+    display: none !important;
+}
