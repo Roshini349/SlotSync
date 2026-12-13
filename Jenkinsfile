@@ -87,7 +87,7 @@ pipeline {
                     if errorlevel 1 exit /b 1
 
                     echo Initializing Terraform...
-                    "%TF%" -chdir=terraform init -backend=false -input=false
+                    "%TF%" -chdir=terraform init -input=false
                     if errorlevel 1 exit /b 1
 
                     echo Validating Terraform configuration...
@@ -105,7 +105,19 @@ pipeline {
                     @echo off
                     set "TF=E:/terraform_1.17.3_windows_amd64/terraform.exe"
 
-                    echo Checking existing Kubernetes infrastructure...
+                    echo Checking Terraform state file...
+                    if not exist "E:/SlotSync/terraform/terraform.tfstate" (
+                        echo ERROR: Terraform state file not found.
+                        exit /b 1
+                    )
+
+                    echo Checking Kubernetes configuration...
+                    if not exist "C:/Users/Roshini/.kube/config" (
+                        echo ERROR: Kubernetes kubeconfig not found.
+                        exit /b 1
+                    )
+
+                    echo Running read-only Terraform plan...
 
                     "%TF%" -chdir=terraform plan -input=false -state=E:/SlotSync/terraform/terraform.tfstate
 
@@ -145,20 +157,25 @@ pipeline {
                         @echo off
 
                         echo Logging in to Docker Hub...
+
                         "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -NonInteractive -Command "$env:DOCKERHUB_TOKEN | & 'C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe' login -u $env:DOCKERHUB_USERNAME --password-stdin"
 
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" tag slotsync:%BUILD_NUMBER% %DOCKERHUB_USERNAME%/slotsync:%BUILD_NUMBER%
+
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" tag slotsync:%BUILD_NUMBER% %DOCKERHUB_USERNAME%/slotsync:latest
+
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" push %DOCKERHUB_USERNAME%/slotsync:%BUILD_NUMBER%
+
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" push %DOCKERHUB_USERNAME%/slotsync:latest
+
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" logout
@@ -177,8 +194,10 @@ pipeline {
                 ]) {
                     bat '''
                         @echo off
+
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" stop slotsync-container 2>NUL
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" rm slotsync-container 2>NUL
+
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" run -d --name slotsync-container --network slotsync_default -p 8001:8000 ^
                         -e DATABASE_URL="%DATABASE_URL%" ^
                         -e SESSION_SECRET="%SESSION_SECRET%" ^
@@ -196,6 +215,7 @@ pipeline {
                     @echo off
 
                     "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -NonInteractive -Command "$ok = $false; for ($i=0; $i -lt 12; $i++) { try { $r = Invoke-WebRequest -Uri 'http://localhost:8001/docs' -UseBasicParsing -TimeoutSec 5; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 5 } }; if (-not $ok) { exit 1 }"
+
                     if errorlevel 1 exit /b 1
 
                     echo SlotSync deployment smoke test passed.
