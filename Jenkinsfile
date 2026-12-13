@@ -7,6 +7,7 @@ pipeline {
     }
 
     stages {
+
         stage('Install Python Dependencies') {
             steps {
                 bat '"C:/Users/Roshini/AppData/Local/Programs/Python/Python313/python.exe" --version'
@@ -21,6 +22,18 @@ pipeline {
 
                 withEnv(['DATABASE_URL=sqlite:///./slotsync_ci.db']) {
                     bat '"C:/Users/Roshini/AppData/Local/Programs/Python/Python313/python.exe" -m pytest -v --cov=app --cov-report=term-missing --cov-report=xml:reports/coverage.xml --junitxml=reports/junit.xml'
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                script {
+                    def scannerHome = tool 'SonarScanner'
+
+                    withSonarQubeEnv('SonarQube') {
+                        bat "\"${scannerHome}\\bin\\sonar-scanner.bat\""
+                    }
                 }
             }
         }
