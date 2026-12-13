@@ -10,6 +10,7 @@ pipeline {
         stage('Install Python Dependencies') {
             steps {
                 bat '"C:/Users/Roshini/AppData/Local/Programs/Python/Python313/python.exe" --version'
+
                 bat '"C:/Users/Roshini/AppData/Local/Programs/Python/Python313/python.exe" -m pip install -r requirements.txt'
             }
         }
@@ -17,7 +18,10 @@ pipeline {
         stage('Run Pytest') {
             steps {
                 bat 'if not exist reports mkdir reports'
-                bat '"C:/Users/Roshini/AppData/Local/Programs/Python/Python313/python.exe" -m pytest -v --cov=app --cov-report=term-missing --cov-report=xml:reports/coverage.xml --junitxml=reports/junit.xml'
+
+                withEnv(['DATABASE_URL=sqlite:///./slotsync_ci.db']) {
+                    bat '"C:/Users/Roshini/AppData/Local/Programs/Python/Python313/python.exe" -m pytest -v --cov=app --cov-report=term-missing --cov-report=xml:reports/coverage.xml --junitxml=reports/junit.xml'
+                }
             }
         }
 
