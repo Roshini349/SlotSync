@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -58,6 +59,29 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 bat '"C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" build -t slotsync:%BUILD_NUMBER% -t slotsync:latest .'
+            }
+        }
+
+        stage('Deploy Docker Container') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'slotsync-db-url', variable: 'DATABASE_URL'),
+                    string(credentialsId: 'slotsync-session-secret', variable: 'SESSION_SECRET'),
+                    string(credentialsId: 'slotsync-admin-email', variable: 'ADMIN_EMAIL'),
+                    string(credentialsId: 'slotsync-admin-password', variable: 'ADMIN_PASSWORD')
+                ]) {
+                    bat '''
+                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" inspect slotsync-container >NUL 2>&1
+                        if not errorlevel 1 (
+                            "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" rm -f slotsync-container
+                            if errorlevel 1 exit /b 1
+                        )
+
+                        "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" run -d --name slotsync-container --restart unless-stopped --network slotsync_default -p 8001:8000 -e DATABASE_URL="%DATABASE_URL%" -e SESSION_SECRET="%SESSION_SECRET%" -e ADMIN_EMAIL="%ADMIN_EMAIL%" -e ADMIN_PASSWORD="%ADMIN_PASSWORD%" slotsync:%BUILD_NUMBER%
+
+                        if errorlevel 1 exit /b 1
+                    '''
+                }
             }
         }
     }
