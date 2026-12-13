@@ -117,6 +117,19 @@ def require_admin(
     return current_user
 
 
+def require_student(
+    current_user: User = Depends(get_current_user)
+) -> User:
+
+    if current_user.role != UserRole.USER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Student access required."
+        )
+
+    return current_user
+
+
 def public_user(user: User):
 
     return {
@@ -469,7 +482,7 @@ def find_next_slot(
 @app.post("/bookings")
 def create_booking(
     booking_data: BookingCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
 
@@ -529,7 +542,6 @@ def create_booking(
             booking_data.start_time
         )
 
-        # Convert date and time objects into JSON-compatible strings.
         suggested_json = None
 
         if suggested:
@@ -573,7 +585,7 @@ def create_booking(
 
 @app.get("/me/bookings")
 def get_my_bookings(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
 
@@ -615,7 +627,7 @@ def get_user_bookings_compat(
 @app.patch("/bookings/{booking_id}/cancel")
 def cancel_booking(
     booking_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
 
