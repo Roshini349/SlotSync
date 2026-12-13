@@ -166,10 +166,22 @@ pipeline {
 
     post {
         success {
+            slackSend(
+                channel: '#slotsync-builds',
+                color: 'good',
+                message: "SUCCESS: SlotSync CI/CD Build #${env.BUILD_NUMBER} completed successfully! Check: ${env.BUILD_URL}"
+            )
+
             echo 'SlotSync CI/CD Pipeline completed successfully!'
         }
 
         failure {
+            slackSend(
+                channel: '#slotsync-builds',
+                color: 'danger',
+                message: "FAILED: SlotSync CI/CD Build #${env.BUILD_NUMBER} failed. Check: ${env.BUILD_URL}"
+            )
+
             echo 'SlotSync CI/CD Pipeline failed. Check the stage logs.'
         }
 
