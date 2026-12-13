@@ -2,6 +2,10 @@
 pipeline {
     agent any
 
+    options {
+        disableConcurrentBuilds()
+    }
+
     stages {
 
         stage('Checkout') {
@@ -68,6 +72,50 @@ pipeline {
             }
         }
 
+        stage('Terraform Validation') {
+            steps {
+                bat '''
+                    @echo off
+                    set "TF=E:/terraform_1.17.3_windows_amd64/terraform.exe"
+
+                    echo Checking Terraform version...
+                    "%TF%" version
+                    if errorlevel 1 exit /b 1
+
+                    echo Checking Terraform formatting...
+                    "%TF%" -chdir=terraform fmt -check
+                    if errorlevel 1 exit /b 1
+
+                    echo Initializing Terraform...
+                    "%TF%" -chdir=terraform init -backend=false -input=false
+                    if errorlevel 1 exit /b 1
+
+                    echo Validating Terraform configuration...
+                    "%TF%" -chdir=terraform validate
+                    if errorlevel 1 exit /b 1
+
+                    echo Terraform validation successful.
+                '''
+            }
+        }
+
+        stage('Terraform Plan') {
+            steps {
+                bat '''
+                    @echo off
+                    set "TF=E:/terraform_1.17.3_windows_amd64/terraform.exe"
+
+                    echo Checking existing Kubernetes infrastructure...
+
+                    "%TF%" -chdir=terraform plan -input=false -state=E:/SlotSync/terraform/terraform.tfstate
+
+                    if errorlevel 1 exit /b 1
+
+                    echo Terraform plan completed successfully.
+                '''
+            }
+        }
+
         stage('Docker Info') {
             steps {
                 bat '''
@@ -97,25 +145,20 @@ pipeline {
                         @echo off
 
                         echo Logging in to Docker Hub...
-
                         "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -NonInteractive -Command "$env:DOCKERHUB_TOKEN | & 'C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe' login -u $env:DOCKERHUB_USERNAME --password-stdin"
 
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" tag slotsync:%BUILD_NUMBER% %DOCKERHUB_USERNAME%/slotsync:%BUILD_NUMBER%
-
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" tag slotsync:%BUILD_NUMBER% %DOCKERHUB_USERNAME%/slotsync:latest
-
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" push %DOCKERHUB_USERNAME%/slotsync:%BUILD_NUMBER%
-
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" push %DOCKERHUB_USERNAME%/slotsync:latest
-
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" logout
@@ -134,10 +177,8 @@ pipeline {
                 ]) {
                     bat '''
                         @echo off
-
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" stop slotsync-container 2>NUL
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" rm slotsync-container 2>NUL
-
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" run -d --name slotsync-container --network slotsync_default -p 8001:8000 ^
                         -e DATABASE_URL="%DATABASE_URL%" ^
                         -e SESSION_SECRET="%SESSION_SECRET%" ^
@@ -155,7 +196,6 @@ pipeline {
                     @echo off
 
                     "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -NonInteractive -Command "$ok = $false; for ($i=0; $i -lt 12; $i++) { try { $r = Invoke-WebRequest -Uri 'http://localhost:8001/docs' -UseBasicParsing -TimeoutSec 5; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 5 } }; if (-not $ok) { exit 1 }"
-
                     if errorlevel 1 exit /b 1
 
                     echo SlotSync deployment smoke test passed.
