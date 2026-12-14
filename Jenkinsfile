@@ -138,21 +138,28 @@ pipeline {
 
         stage('Selenium UI Testing') {
             steps {
-                bat '''
-                    @echo off
+                withCredentials([
+                    string(
+                        credentialsId: 'slotsync-db-url',
+                        variable: 'DATABASE_URL'
+                    )
+                ]) {
+                    bat '''
+                        @echo off
 
-                    if not exist reports mkdir reports
+                        if not exist reports mkdir reports
 
-                    set "SLOTSYNC_BASE_URL=http://localhost:8001"
+                        set "SLOTSYNC_BASE_URL=http://localhost:8001"
 
-                    echo Running Selenium UI tests...
+                        echo Running Selenium UI tests...
 
-                    python -m pytest tests/selenium_tests/ -v -s --junitxml=reports/selenium-junit.xml
+                        python -m pytest tests/selenium_tests/ -v -s --junitxml=reports/selenium-junit.xml
 
-                    if errorlevel 1 exit /b 1
+                        if errorlevel 1 exit /b 1
 
-                    echo Selenium UI tests passed.
-                '''
+                        echo Selenium UI tests passed.
+                    '''
+                }
             }
         }
     }
