@@ -46,4 +46,6 @@ and implement a secure, multi-stage CI/CD pipeline.
 Development in progress.
 
 
-updation
+## CI/CD Automation Verification
+
+This section verifies automatic Jenkins build triggering through GitHub webhooks.
