@@ -194,4 +194,4 @@ Run the UI tests:
 python -m pytest tests/selenium_tests/ -v -s
 ```
 
-The
+Automatic Jenkins trigger test - 14 December 2026.
