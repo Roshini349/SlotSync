@@ -9,3 +9,4 @@ itsdangerous
 pytest
 httpx
 pytest-cov
+selenium
