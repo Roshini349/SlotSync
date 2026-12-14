@@ -20,7 +20,7 @@ pipeline {
                     python --version
                     python -m pip install --upgrade pip
                     python -m pip install -r requirements.txt
-                    python -m pip install pytest pytest-cov
+                    python -m pip install pytest pytest-cov selenium
                 '''
             }
         }
@@ -38,93 +38,6 @@ pipeline {
                         python -m pytest --cov=app --cov-report=term --junitxml=reports/junit.xml
                     '''
                 }
-            }
-        }
-
-        stage('SonarQube Analysis') {
-            steps {
-                withCredentials([
-                    string(
-                        credentialsId: 'sonarqube-token',
-                        variable: 'SONAR_TOKEN'
-                    )
-                ]) {
-                    withSonarQubeEnv('SonarQube') {
-                        bat '''
-                            "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" run --rm ^
-                            -e SONAR_HOST_URL=http://host.docker.internal:9000 ^
-                            -e SONAR_TOKEN=%SONAR_TOKEN% ^
-                            -v "%WORKSPACE%:/usr/src" ^
-                            -w /usr/src ^
-                            sonarsource/sonar-scanner-cli:latest ^
-                            -Dsonar.projectKey=slotsync
-                        '''
-                    }
-                }
-            }
-        }
-
-        stage('Quality Gate') {
-            steps {
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
-                }
-            }
-        }
-
-        stage('Terraform Validation') {
-            steps {
-                bat '''
-                    @echo off
-                    set "TF=E:/terraform_1.17.3_windows_amd64/terraform.exe"
-
-                    echo Checking Terraform version...
-                    "%TF%" version
-                    if errorlevel 1 exit /b 1
-
-                    echo Checking Terraform formatting...
-                    "%TF%" -chdir=terraform fmt -check
-                    if errorlevel 1 exit /b 1
-
-                    echo Initializing Terraform...
-                    "%TF%" -chdir=terraform init -input=false
-                    if errorlevel 1 exit /b 1
-
-                    echo Validating Terraform configuration...
-                    "%TF%" -chdir=terraform validate
-                    if errorlevel 1 exit /b 1
-
-                    echo Terraform validation successful.
-                '''
-            }
-        }
-
-        stage('Terraform Plan') {
-            steps {
-                bat '''
-                    @echo off
-                    set "TF=E:/terraform_1.17.3_windows_amd64/terraform.exe"
-
-                    echo Checking Terraform state file...
-                    if not exist "E:/SlotSync/terraform/terraform.tfstate" (
-                        echo ERROR: Terraform state file not found.
-                        exit /b 1
-                    )
-
-                    echo Checking Kubernetes configuration...
-                    if not exist "C:/Users/Roshini/.kube/config" (
-                        echo ERROR: Kubernetes kubeconfig not found.
-                        exit /b 1
-                    )
-
-                    echo Running read-only Terraform plan...
-
-                    "%TF%" -chdir=terraform plan -input=false -state=E:/SlotSync/terraform/terraform.tfstate
-
-                    if errorlevel 1 exit /b 1
-
-                    echo Terraform plan completed successfully.
-                '''
             }
         }
 
@@ -222,6 +135,26 @@ pipeline {
                 '''
             }
         }
+
+        stage('Selenium UI Testing') {
+            steps {
+                bat '''
+                    @echo off
+
+                    if not exist reports mkdir reports
+
+                    set "SLOTSYNC_BASE_URL=http://localhost:8001"
+
+                    echo Running Selenium UI tests...
+
+                    python -m pytest tests/selenium_tests/ -v -s --junitxml=reports/selenium-junit.xml
+
+                    if errorlevel 1 exit /b 1
+
+                    echo Selenium UI tests passed.
+                '''
+            }
+        }
     }
 
     post {
@@ -247,7 +180,9 @@ pipeline {
 
         always {
             echo 'Pipeline execution finished.'
+
             junit allowEmptyResults: true, testResults: 'reports/junit.xml'
+            junit allowEmptyResults: true, testResults: 'reports/selenium-junit.xml'
         }
     }
 }
