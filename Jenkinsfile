@@ -70,20 +70,25 @@ pipeline {
                         @echo off
 
                         echo Logging in to Docker Hub...
+
                         "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -NonInteractive -Command "$env:DOCKERHUB_TOKEN | & 'C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe' login -u $env:DOCKERHUB_USERNAME --password-stdin"
 
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" tag slotsync:%BUILD_NUMBER% %DOCKERHUB_USERNAME%/slotsync:%BUILD_NUMBER%
+
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" tag slotsync:%BUILD_NUMBER% %DOCKERHUB_USERNAME%/slotsync:latest
+
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" push %DOCKERHUB_USERNAME%/slotsync:%BUILD_NUMBER%
+
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" push %DOCKERHUB_USERNAME%/slotsync:latest
+
                         if errorlevel 1 exit /b 1
 
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" logout
@@ -102,8 +107,10 @@ pipeline {
                 ]) {
                     bat '''
                         @echo off
+
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" stop slotsync-container 2>NUL
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" rm slotsync-container 2>NUL
+
                         "C:/Users/Roshini/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe" run -d --name slotsync-container --network slotsync_default -p 8001:8000 ^
                         -e DATABASE_URL="%DATABASE_URL%" ^
                         -e SESSION_SECRET="%SESSION_SECRET%" ^
@@ -131,18 +138,28 @@ pipeline {
 
         stage('Selenium UI Testing') {
             steps {
-                bat '''
-                    @echo off
-                    echo Starting Selenium UI tests...
+                withCredentials([
+                    string(
+                        credentialsId: 'slotsync-db-url',
+                        variable: 'DATABASE_URL'
+                    )
+                ]) {
+                    bat '''
+                        @echo off
 
-                    set SLOTSYNC_BASE_URL=http://localhost:8001
+                        if not exist reports mkdir reports
 
-                    python -m pytest tests/selenium/ -v --junitxml=reports/selenium-junit.xml
+                        set "SLOTSYNC_BASE_URL=http://localhost:8001"
 
-                    if errorlevel 1 exit /b 1
+                        echo Running Selenium UI tests...
 
-                    echo Selenium UI tests passed.
-                '''
+                        python -m pytest tests/selenium_tests/ -v -s --junitxml=reports/selenium-junit.xml
+
+                        if errorlevel 1 exit /b 1
+
+                        echo Selenium UI tests passed.
+                    '''
+                }
             }
         }
     }
@@ -170,7 +187,9 @@ pipeline {
 
         always {
             echo 'Pipeline execution finished.'
-            junit allowEmptyResults: true, testResults: 'reports/*.xml'
+
+            junit allowEmptyResults: true, testResults: 'reports/junit.xml'
+            junit allowEmptyResults: true, testResults: 'reports/selenium-junit.xml'
         }
     }
 }
