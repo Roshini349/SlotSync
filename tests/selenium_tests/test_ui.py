@@ -1,4 +1,3 @@
-
 import os
 import pytest
 from selenium import webdriver
@@ -23,8 +22,7 @@ TEST_PASSWORD = os.getenv(
 @pytest.fixture
 def driver():
     options = webdriver.ChromeOptions()
-
-    # Visible Chrome browser for local testing
+    options.add_argument("--headless=new")
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
     options.add_argument("--window-size=1920,1080")
