@@ -28,7 +28,7 @@ The project also implements an automated CI/CD pipeline using Jenkins, Docker, P
 
 | Technology | Purpose |
 |---|---|
-| Python | Backend programming |
+| Python | Backend programming |,,,,
 | FastAPI | Backend framework and REST APIs |
 | SQLAlchemy | Database ORM |
 | PostgreSQL | Database |
